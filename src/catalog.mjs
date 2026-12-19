@@ -2,6 +2,7 @@ export const profile = {
   name: 'Timi Blaze',
   location: 'Lagos, Nigeria',
   audiomack: 'https://audiomack.com/timiblaze',
+  soundcloud: 'https://soundcloud.com/timiblaze',
   instagram: 'https://www.instagram.com/TimiBlaze/',
   x: 'https://x.com/TimiBlaze',
   email: 'thegeniusstudio@gmail.com',
@@ -17,8 +18,18 @@ export const releases = [
   { slug: 'just-b4-i-begin', title: 'Just B4 I Begin', type: 'Mixtape', year: '2015', source: 'album/just-b4-i-begin', cover: 'timi-blaze/afc5262b65', note: 'A project featuring “Make It To the Top”, “Softly Dey Go” and “Be My Guide”.' }
 ];
 
-// Order here matches the player. Each entry needs title, artist and file.
-export const producedTracks = [];
+// Order here matches the player. Cover art is optional.
+const timiProduction = { category: 'production', credits: 'Produced, mixed and mastered by Timi Blaze' };
+
+export const productionGenres = { 'hip-hop': 'Hip-hop', afrobeats: 'Afrobeats', amapiano: 'Amapiano' };
+
+export const producedTracks = [
+  {...timiProduction, title:'Wanting You', artist:'Flow Sun', file:'wanting-you.mp3', duration:171, tone:'ember', genres:['afrobeats'], art:'/assets/releases/flowsun-na-love-things.webp'},
+  {...timiProduction, title:'Obssesed', artist:'Flow Sun', file:'obssesed.mp3', duration:166, tone:'indigo', genres:['afrobeats'], art:'/assets/releases/flowsun-na-love-things.webp'},
+  {...timiProduction, title:'One Spot', artist:'Demaj', file:'one-spot.mp3', duration:216, tone:'jade', genres:['afrobeats'], art:'/assets/releases/demaj-portrait.webp'},
+  {...timiProduction, title:'Help', artist:'Demaj', file:'demaj-help.mp3', duration:209, tone:'slate', genres:['hip-hop'], art:'/assets/releases/demaj-portrait.webp'},
+  {...timiProduction, title:'Whine', artist:'Mhimzy', file:'mhimzy-whine.mp3', duration:226, tone:'ember', genres:['afrobeats'], art:'/assets/releases/mhimzy-whine.webp'},
+];
 
 export const media = [
   ['red-live','Festival stage','live'],

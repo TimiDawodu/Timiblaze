@@ -12,12 +12,56 @@ function setupMenu() {
     toggle.setAttribute('aria-expanded', 'true');
   });
   close.addEventListener('click', () => menu.close());
+  menu.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.target.closest('a[href^="/"]')) menu.close();
+  });
   menu.addEventListener('close', () => {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.focus({preventScroll: true});
   });
 }
 setupMenu();
+
+const socialLinks = document.querySelectorAll('[data-social-label]');
+let pressedSocial = null;
+let touchHint = null;
+
+function dismissTouchHint() {
+  touchHint?.removeAttribute('data-hint-open');
+  touchHint = null;
+}
+
+for (const link of socialLinks) {
+  const resetHint = () => link.removeAttribute('data-hint-dismissed');
+  link.addEventListener('pointerenter', resetHint);
+  link.addEventListener('focus', resetHint);
+  link.addEventListener('pointerdown', event => {
+    pressedSocial = event.pointerType === 'touch' ? link : null;
+  });
+  link.addEventListener('pointercancel', () => { pressedSocial = null; });
+  link.addEventListener('click', event => {
+    const isTouch = event.pointerType === 'touch' || (pressedSocial === link && event.detail > 0);
+    pressedSocial = null;
+    if (!isTouch || touchHint === link || link.protocol === 'tel:') return;
+    event.preventDefault();
+    dismissTouchHint();
+    touchHint = link;
+    link.setAttribute('data-hint-open', '');
+  });
+}
+document.addEventListener('pointerdown', event => {
+  if (touchHint && !touchHint.contains(event.target)) dismissTouchHint();
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  dismissTouchHint();
+  for (const link of document.querySelectorAll('[data-social-label]:is(:hover, :focus-visible):not([data-hint-dismissed])')) {
+    link.setAttribute('data-hint-dismissed', '');
+  }
+});
+window.addEventListener('pageshow', dismissTouchHint);
+document.querySelector('.menu-dialog').addEventListener('close', dismissTouchHint);
 
 const backToTop = document.querySelector('[data-back-to-top]');
 function syncBackToTop() {
@@ -159,51 +203,11 @@ function setupReleases(index) {
 }
 document.querySelectorAll('.release-index').forEach(setupReleases);
 
-function setupOriginalPlayer(player) {
-  const audio = player.querySelector('audio');
-  const tracks = [...player.querySelectorAll('.original-track')];
-  const currentTitle = player.querySelector('[data-current-title]');
-  const currentArtist = player.querySelector('[data-current-artist]');
-  const error = player.querySelector('[data-player-error]');
-  let current = tracks[0];
-
-  function syncControls() {
-    tracks.forEach(track => {
-      track.querySelector('.track-action').textContent = track === current && !audio.paused ? 'Pause' : 'Play';
-    });
-  }
-
-  for (const event of ['play', 'pause', 'ended']) audio.addEventListener(event, syncControls);
-
-  for (const track of tracks) {
-    track.addEventListener('click', async event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      error.textContent = '';
-      if (track === current && !audio.paused) {
-        audio.pause();
-        return;
-      }
-      if (track !== current) {
-        current.removeAttribute('aria-current');
-        current = track;
-        current.setAttribute('aria-current', 'true');
-        currentTitle.textContent = track.querySelector('[data-track-title]').textContent;
-        currentArtist.textContent = track.querySelector('[data-track-artist]').textContent;
-        audio.src = track.href;
-      }
-      try {
-        await audio.play();
-      } catch (failure) {
-        if (track === current && failure.name !== 'AbortError') {
-          error.textContent = 'This track could not play. Try again or select another track.';
-        }
-      }
-      syncControls();
-    });
-  }
+const productionPlayer = document.querySelector('[data-original-player]');
+if (productionPlayer) {
+  import('./productions-player.js')
+    .then(({setupOriginalPlayer}) => setupOriginalPlayer(productionPlayer));
 }
-document.querySelectorAll('[data-original-player]').forEach(setupOriginalPlayer);
 
 function setupContact(form) {
   const type = form.elements.type;
@@ -329,4 +333,17 @@ if (!motion.matches) {
       reveal.observe(item);
     }
   });
+}
+
+const freeBeats = document.querySelector('#free-beats');
+if (freeBeats) {
+  const formObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    formObserver.disconnect();
+    const script = document.createElement('script');
+    script.src = 'https://tally.so/widgets/embed.js';
+    script.async = true;
+    document.head.append(script);
+  }, {rootMargin: '300px'});
+  formObserver.observe(freeBeats);
 }

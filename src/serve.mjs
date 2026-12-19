@@ -5,7 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 
 const root = resolve('dist');
 const port = Number(process.env.PORT || 3000);
-const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.woff2':'font/woff2', '.mp4':'video/mp4', '.webm':'video/webm', '.zip':'application/zip', '.pdf':'application/pdf', '.jpg':'image/jpeg' };
+const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.woff2':'font/woff2', '.mp4':'video/mp4', '.webm':'video/webm', '.zip':'application/zip', '.pdf':'application/pdf', '.mp3':'audio/mpeg', '.jpg':'image/jpeg' };
 
 createServer(async (request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -44,7 +44,7 @@ createServer(async (request, response) => {
   };
   let options;
   const range = request.headers.range;
-  const media = ['.mp4','.webm'].includes(extname(path));
+  const media = ['.mp4','.webm','.mp3'].includes(extname(path));
   if (range && status === 200 && media) {
     const fields = /^bytes=(\d*)-(\d*)$/.exec(range);
     const start = fields && (fields[1] ? Number(fields[1]) : Math.max(0, info.size - Number(fields[2])));

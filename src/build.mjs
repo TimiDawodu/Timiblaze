@@ -1,5 +1,5 @@
 import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { producedTracks, profile, releases } from './catalog.mjs';
+import { producedTracks as productionCatalog, productionGenres, profile, releases } from './catalog.mjs';
 
 const nav = [['My Music','/music/'],['Beats','/beats/'],['My Productions','/studio/'],['About','/me/'],['Contact','/contact/']];
 const booking = '/contact/?type=live#booking';
@@ -12,7 +12,6 @@ const chatLink = (message) => whatsapp + '?text=' + encodeURIComponent(message);
 const emailLink = 'mailto:' + profile.email;
 const beatsPlayer = 'https://player.beatstars.com/?storeId=140497';
 const freeBeatsForm = '4akDq5';
-const yorubaParty = profile.audiomack + '/song/yoruba-party-free-beat-by-timi-blaze-0703-326-8460';
 const cover = (release) => '/assets/releases/'+release.slug+'.webp';
 function listen(r) {
   const [type, slug] = r.source.split('/');
@@ -26,11 +25,15 @@ const socials = [
     ['Snapchat', 'snapchat', 'https://www.snapchat.com/@timiblaze'],
     ['Facebook', 'facebook', 'https://www.facebook.com/timiblaze'],
     ['X', 'x', profile.x],
+    ['YouTube', 'youtube', 'https://www.youtube.com/@timithegenius'],
     ['WhatsApp', 'whatsapp', chatLink(contactMessage)],
+    ['Audiomack', 'audiomack', profile.audiomack],
+    ['SoundCloud', 'soundcloud', profile.soundcloud],
   ];
 
-function socialNav(extraClass = '', label = 'Social media') {
-  return `<nav class="social-nav ${extraClass}" aria-label="${label}">${socials.map(([name,icon,url])=>`<a href="${url}" aria-label="${name}" title="${name}" class="social-${icon}"><span></span></a>`).join('')}</nav>`;
+function socialNav({extraClass = '', label = 'Social media', includeCall = false} = {}) {
+  const links = includeCall ? [...socials, [`Call ${profile.bookingPhone}`, 'phone', `tel:${profile.bookingInternational}`]] : socials;
+  return `<nav class="social-nav ${extraClass}" aria-label="${label}">${links.map(([name,icon,url])=>`<a href="${url}" aria-label="${name}" data-social-label="${name}" class="social-${icon}"><span></span></a>`).join('')}</nav>`;
 }
 
 function header(path) {
@@ -40,7 +43,7 @@ function header(path) {
   }).join('');
   return `<a class="skip" href="#main">Skip to content</a><header class="site-header site-masthead">
     <div class="masthead-inner wrap">
-      ${socialNav()}
+      ${socialNav({label: 'Social media and phone', includeCall: true})}
       <a class="masthead-mark" href="/" aria-label="Timi Blaze, home"><span class="wordmark-text"><canvas class="wordmark-fire" data-wordmark-fire aria-hidden="true"></canvas>Timi Blaze</span></a>
       <button type="button" class="menu-toggle masthead-toggle" aria-expanded="false" aria-controls="mobile-menu"><span>Menu</span><span class="menu-lines" aria-hidden="true"></span></button>
     </div>
@@ -48,7 +51,7 @@ function header(path) {
       <div class="menu-dialog-inner wrap">
         <div class="menu-dialog-header"><a href="/" class="menu-wordmark" aria-label="Timi Blaze, home">Timi Blaze</a><button type="button" class="menu-close" aria-label="Close menu" autofocus></button></div>
         <nav class="menu-dialog-nav" aria-label="Main navigation">${links}</nav>
-        <div class="menu-dialog-footer">${socialNav()}<a class="pill solid" href="${booking}">Book Timi Blaze</a></div>
+        <div class="menu-dialog-footer">${socialNav({label: 'Social media and phone', includeCall: true})}<a class="pill solid" href="${booking}">Book Timi Blaze</a></div>
       </div>
     </dialog>
   </header>`;
@@ -65,7 +68,7 @@ function footer() {
   return `<footer class="social-footer">
     <div class="wrap social-footer-inner">
       <p class="footer-copyright">© ${new Date().getUTCFullYear()} Timi Blaze</p>
-      ${socialNav('footer-socials','Find Timi Blaze on social media')}
+      ${socialNav({extraClass: 'footer-socials', label: 'Find Timi Blaze on social media'})}
     </div>
   </footer>`;
 }
@@ -87,6 +90,28 @@ const productionSchema = {
   areaServed:{'@type':'City',name:'Lagos',containedInPlace:{'@type':'Country',name:'Nigeria'}},
 };
 
+const navigationPrefetch = JSON.stringify({
+  prefetch: [{
+    where: { href_matches: ['/music/', '/studio/', '/me/', '/contact/'] },
+    eagerness: 'moderate',
+  }],
+});
+
+const navigationReveal = `<script>
+  (() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !document.referrer) return;
+    if (new URL(document.referrer).origin !== location.origin ||
+        performance.getEntriesByType('navigation')[0]?.type !== 'navigate') return;
+
+    function reveal(event) {
+      if (!event?.viewTransition) document.documentElement.classList.add('page-arrived');
+    }
+
+    if ('onpagereveal' in window) addEventListener('pagereveal', reveal, { once: true });
+    else reveal();
+  })();
+</script>`;
+
 function shell({path,title,body,theme='dark',description='Timi Blaze, rapper, performer and music producer from Lagos, Nigeria.',structuredData}) {
   const pageTitle = escapeHtml(title);
   const pageDescription = escapeHtml(description);
@@ -96,7 +121,12 @@ function shell({path,title,body,theme='dark',description='Timi Blaze, rapper, pe
     <script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g,'\\u003c')}</script>` : '';
   return `<!doctype html><html lang="en" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${pageTitle}</title>
     <meta name="description" content="${pageDescription}">${searchMetadata}<meta name="theme-color" content="${theme==='light'?'#edede7':'#161615'}">
-    <link rel="icon" type="image/png" sizes="64x64" href="/assets/flame-icon.png"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script></head>
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/flame-icon.png">
+    ${path !== '/' ? '<link rel="preload" href="/assets/archivo.woff2" as="font" type="font/woff2" crossorigin>' : ''}
+    ${path === '/studio/' ? '<link rel="modulepreload" href="/productions-player.js">' : ''}
+    ${path === buyBeats || path === legacyBuyBeats ? '<link rel="preconnect" href="https://player.beatstars.com">' : ''}
+    <link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/styles.css">
+    ${navigationReveal}<script type="speculationrules">${navigationPrefetch}</script><script type="module" src="/app.js"></script></head>
     <body id="top" class="${path==='/'?'home-page':path==='/music/'?'music-page':path.startsWith('/music/')?'':'inner-page'}">${header(path)}<main id="main">${body}</main>${footer()}${backToTop}</body></html>`;
 }
 function pageHeading(label, title, meta, desc='') {
@@ -129,7 +159,7 @@ const serviceLinks = () => `<div class="production-links">${productionServices.m
 function editorialHero({title,label,description,actions,art='',variant=''}) {
   return `<section class="inner-hero ${variant}" aria-labelledby="inner-title">
     <div class="wrap inner-hero-grid${art?' has-art':''}">
-      <div class="inner-hero-copy"><p class="inner-label">${label}</p><h1 id="inner-title">${title}</h1><p class="inner-intro">${description}</p>${actions?`<div class="button-group">${actions}</div>`:''}</div>
+      <div class="inner-hero-copy">${label ? `<p class="inner-label">${label}</p>` : ''}<h1 id="inner-title">${title}</h1><p class="inner-intro">${description}</p>${actions?`<div class="button-group">${actions}</div>`:''}</div>
       ${art}
     </div>
   </section>`;
@@ -140,36 +170,116 @@ const artistArt = `<div class="inner-hero-art portrait-art"><img src="/assets/ti
 const audioPath = (name) => '/assets/audio/' + encodeURIComponent(name);
 const escapeHtml = (value) => value.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
+const playerIcons = {
+  play:'<path d="m8 5 11 7-11 7z"/>',
+  pause:'<path d="M9 5v14m6-14v14"/>',
+  previous:'<path d="M5 5v14m14-14L8 12l11 7z"/>',
+  next:'<path d="M19 5v14M5 5l11 7-11 7z"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+  grid:'<rect x="3.5" y="3.5" width="6" height="6" rx="1.5"/><rect x="14.5" y="3.5" width="6" height="6" rx="1.5"/><rect x="3.5" y="14.5" width="6" height="6" rx="1.5"/><rect x="14.5" y="14.5" width="6" height="6" rx="1.5"/>',
+  list:'<path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/>',
+  volume:'<path d="M4 9h4l4-4v14l-4-4H4zm12 0a4.2 4.2 0 0 1 0 6m2-9a8.5 8.5 0 0 1 0 12"/>',
+};
+const playerIcon = (name) => `<svg class="player-icon" data-icon="${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${playerIcons[name]}</svg>`;
+const formatTrackTime = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2,'0')}`;
+
 function originalPlayer() {
   if (!producedTracks.length) return '';
-  const tracks = producedTracks.map(({title,artist,file})=>({
+  const tracks = producedTracks.map(({title,artist,file,duration,tone='ember',art,credits,category='',genres=[]})=>({
     title:escapeHtml(title), artist:escapeHtml(artist), url:audioPath(file),
+    duration:duration ?? 0, tone:escapeHtml(tone), art:art ? escapeHtml(art) : '', credits:credits ? escapeHtml(credits) : '', category:escapeHtml(category), genres:escapeHtml(genres.join(' ')), genreLabel:escapeHtml(genres.map(genre=>productionGenres[genre]).join(' · ')),
   }));
   const first = tracks[0];
-  return `<section class="wrap original-player" aria-labelledby="original-player-title" data-original-player>
-    <h2 id="original-player-title">Listen to my productions</h2>
-    <div class="original-player-current">
-      <p aria-live="polite"><strong data-current-title>${first.title}</strong><span data-current-artist>${first.artist}</span></p>
-      <audio controls preload="none" src="${first.url}" aria-label="Audio player"></audio>
-      <p data-player-error role="status"></p>
+  const sleeveArt = ({title,art}) => art
+    ? `<img src="${art}" alt="" width="600" height="600">`
+    : `<span class="sleeve-visual"></span><span class="sleeve-title">${title}</span>`;
+  const sleeve = track => `<span class="player-sleeve" data-tone="${track.tone}" aria-hidden="true">${sleeveArt(track)}</span>`;
+  const coverLink = (track, position) => `<a class="player-sleeve" data-tone="${track.tone}" data-stack-cover data-position="${position}" href="${track.url}" aria-label="Play ${track.title} by ${track.artist}">${sleeveArt(track)}</a>`;
+  return `<section class="wrap original-player" id="productions-player" aria-labelledby="original-player-title" data-original-player>
+    <div class="player-heading"><h2 id="original-player-title">Listen to my productions</h2><span>${tracks.length} ${tracks.length===1?'track':'tracks'}</span></div>
+    <div class="player-shell">
+      <div class="player-library">
+        <aside class="player-rail" aria-label="Player library">
+          <p class="player-library-name">Timi Blaze</p>
+          <nav aria-label="Player shortcuts">
+            <a href="#production-featured">${playerIcon('grid')} Featured</a>
+            <a href="#productions-queue">${playerIcon('list')} Tracks</a>
+          </nav>
+          <div class="player-artists" data-player-filters hidden>
+            <p>Artists</p>
+            ${[...new Set(tracks.map(track=>track.artist))].map(artist=>`<button type="button" data-player-artist-filter="${artist}">${artist}</button>`).join('')}
+          </div>
+        </aside>
+        <div class="player-library-main">
+          <label class="player-search" data-player-filters hidden>
+            <input type="search" placeholder="Search for a song" aria-label="Search by title or artist" data-player-search>
+            ${playerIcon('search')}
+          </label>
+      <div class="player-stage" id="production-featured">
+        <div class="player-covers">${tracks.map((track,index)=>coverLink(track,index===0?'center':index===1?'right':index===tracks.length-1?'left':index===2?'far-right':index===tracks.length-2?'far-left':'hidden')).join('')}</div>
+        <div class="player-feature">
+          <div><strong data-player-title>${first.title}</strong><span data-player-artist>${first.artist}</span></div>
+          <button type="button" class="player-button player-play" data-player-toggle aria-label="Play" hidden>${playerIcon('play')}${playerIcon('pause')}</button>
+        </div>
+      </div>
+      <div class="player-categories" data-player-filters hidden>
+        <h3 id="production-genres">Genres</h3>
+        <div class="player-filter-pills" role="group" aria-labelledby="production-genres">
+          <button type="button" data-player-genre="" aria-pressed="true">All genres</button>
+          ${Object.entries(productionGenres).map(([key, label]) => `<button type="button" data-player-genre="${key}" aria-pressed="false">${label}</button>`).join('')}
+        </div>
+        <h3 id="production-categories">Credits</h3>
+        <div class="player-filter-pills" role="group" aria-labelledby="production-categories">
+          <button type="button" data-player-category="" aria-pressed="true">All credits</button>
+          <button type="button" data-player-category="production" aria-pressed="false">Produced, mixed and mastered by Timi Blaze</button>
+          <button type="button" data-player-category="engineering" aria-pressed="false">Mixed and mastered by Timi Blaze</button>
+        </div>
+      </div>
+      <h3 id="productions-queue">Tracks</h3>
+      <ol class="original-tracklist" aria-labelledby="productions-queue">${tracks.map((track,index)=>`<li>
+        <a class="original-track" href="${track.url}" data-duration="${track.duration}" data-credit-category="${track.category}" data-genres="${track.genres}" ${index===0?'aria-current="true"':''}>
+          ${sleeve(track)}
+          <span class="original-track-meta"><strong data-track-title>${track.title}</strong><span data-track-artist>${track.artist}</span>${track.genreLabel ? `<span class="original-track-genre">${track.genreLabel}</span>` : ''}</span>
+          <span class="original-track-time">${formatTrackTime(track.duration)}</span><span class="track-action">Play</span>
+          ${track.credits ? `<span class="original-track-credits">${track.credits}</span>` : ''}
+        </a>
+      </li>`).join('')}</ol>
+          <p class="player-results" data-player-results role="status" hidden></p>
+        </div>
+      </div>
+      <div class="player-bar">
+        <div class="player-now" aria-live="polite"><span data-player-thumbnail>${sleeve(first)}</span><div><strong data-player-title>${first.title}</strong><span data-player-artist>${first.artist}</span></div></div>
+        <audio controls preload="none" src="${first.url}" aria-label="Production audio"></audio>
+        <div class="player-transport" data-player-transport hidden>
+          <button type="button" class="player-button" data-player-previous aria-label="Previous track">${playerIcon('previous')}</button>
+          <button type="button" class="player-button player-play" data-player-toggle aria-label="Play">${playerIcon('play')}${playerIcon('pause')}</button>
+          <button type="button" class="player-button" data-player-next aria-label="Next track">${playerIcon('next')}</button>
+        </div>
+        <div class="player-seek" data-player-seek hidden>
+          <input type="range" min="0" max="${first.duration}" step=".1" value="0" aria-label="Seek" disabled>
+          <div><time data-player-elapsed>0:00</time><time data-player-duration>${formatTrackTime(first.duration)}</time></div>
+        </div>
+        <div class="player-volume" data-player-volume hidden>
+          ${playerIcon('volume')}<input type="range" min="0" max="1" step=".01" value="1" aria-label="Volume">
+        </div>
+      </div>
+      <p class="player-error" data-player-error role="status" hidden></p>
     </div>
-    <ol class="original-tracklist">${tracks.map(({title,artist,url},index)=>`<li>
-      <a class="original-track" href="${url}" ${index===0?'aria-current="true"':''}><span><strong data-track-title>${title}</strong><span data-track-artist>${artist}</span></span><span class="track-action">Play</span></a>
-    </li>`).join('')}</ol>
   </section>`;
 }
 
-for (const {file} of producedTracks) {
+// The public source builds even when the privately hosted audio is absent.
+const producedTracks = [];
+for (const track of productionCatalog) {
+  const {file} = track;
   if (!file || /[/\\]/.test(file) || !/\.(mp3|m4a|ogg|wav)$/i.test(file)) throw new Error('Use an audio filename with a supported extension in producedTracks.');
-  await access('static/assets/audio/' + file);
-}
-
-const productionPlaylist = '3bcUdtnyR7WVcoVITuXguc';
-function spotifyProductions() {
-  return `<div class="production-playlist">
-    <iframe src="https://open.spotify.com/embed/playlist/${productionPlaylist}?theme=0" title="Timi Blaze productions on Spotify" width="100%" height="352" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
-    <a class="text-link" href="https://open.spotify.com/playlist/${productionPlaylist}">Open playlist on Spotify</a>
-  </div>`;
+  try {
+    await access('static/assets/audio/' + file);
+  } catch (error) {
+    if (error.code === 'ENOENT') continue;
+    throw error;
+  }
+  producedTracks.push(track);
 }
 
 const homeLinks = [
@@ -182,7 +292,7 @@ const home = `<div class="intro-track" data-intro-track>
 <section class="photo-hero album-hero" data-photo-hero aria-labelledby="artist-name">
   <div class="photo-hero-artwork">
     <div class="photo-hero-fill" aria-hidden="true"></div>
-    <img class="photo-hero-image" src="/assets/releases/young-boy-with-a-dream.webp" alt="Young Boy With A Dream cover artwork" width="768" height="768" fetchpriority="high">
+    <img class="photo-hero-image" src="/assets/releases/young-boy-with-a-dream.webp" srcset="/assets/releases/young-boy-with-a-dream-480.webp 480w, /assets/releases/young-boy-with-a-dream.webp 768w" sizes="(max-width: 520px) 100vw, 768px" alt="Young Boy With A Dream cover artwork" width="768" height="768" fetchpriority="high">
   </div>
   <div class="photo-hero-overlay" aria-hidden="true"></div>
   <h1 class="visually-hidden" id="artist-name">Timi Blaze</h1>
@@ -200,19 +310,14 @@ const home = `<div class="intro-track" data-intro-track>
 const studio = `${editorialHero({
   title:'My Productions',label:'TimiBlaze On The Beat Tho',
   description:'I’m a music producer in Lagos, Nigeria. I’ve produced records across hip-hop, rap, Afrobeats, gospel, amapiano and rock.',
-  actions:cta('Hear my productions','#past-productions','solid')+cta('Studio services','#production-services'),
+  actions:(producedTracks.length ? cta('Hear my productions','#productions-player','solid') : cta('Listen on the live site','https://timi-blaze-music.primedune2048.chatgpt.site/studio/#productions-player','solid'))+cta('Studio services','#production-services'),
   art:artistArt,variant:'studio-hero',
 })}
+  ${originalPlayer()}
   <section class="studio-service-band"><div class="wrap studio-production" aria-labelledby="production-services">
     <h2 id="production-services">Studio services</h2>${serviceLinks()}
   </div></section>
-  ${originalPlayer()}
-  <div class="studio-work-band paper"><section class="wrap selected-credits editorial-split studio-listen" aria-labelledby="past-productions">
-    <div class="credits-heading">
-      <h2 id="past-productions">Past productions</h2>
-      <a class="pill" href="/studio/past-productions/">View production credits</a>
-    </div>${spotifyProductions()}
-  </section></div>
+
 `;
 
 const recording = `${editorialHero({title:'Recording',label:'Studio services',description:'Vocal sessions for rap and singing.',actions:cta('Enquire about recording','/contact/?type=recording#booking','solid'),variant:'recording-hero'})}
@@ -227,13 +332,6 @@ const mixes = `${editorialHero({title:'Mixes &amp; Masters',label:'Studio servic
     <section id="mixing"><h2>Mixing</h2><p>Balance the vocals and instruments, clean up edits, and shape the track with EQ, compression and effects.</p><h3>Send for mixing</h3><p>Send named WAV tracks that all start at the same point, a rough mix, and any reference songs. Include a dry vocal if you’ve printed effects onto a take.</p><a class="pill solid" href="/contact/?type=mix#booking">Enquire about mixing</a></section>
     <section id="mastering"><h2>Mastering</h2><p>Work from your approved stereo mix to refine tonal balance, control peaks and prepare the track for release.</p><h3>Send for mastering</h3><p>Send your approved stereo WAV without clipping. Mention the intended release format and include a limited reference if it reflects a sound you want to keep.</p><a class="pill solid" href="/contact/?type=master#booking">Enquire about mastering</a></section>
   </div>`;
-
-const past = `${editorialHero({title:'Past Productions',label:'Production credits',description:'Tracks produced by Timi Blaze.',actions:cta('Listen on Spotify','#production-playlist','solid'),variant:'credits-hero'})}
-  <div id="production-playlist" class="wrap production-credits-playlist">${spotifyProductions()}</div>
-  <section class="wrap credits-list" aria-label="Selected production credits">
-    <article><img src="/assets/releases/yoruba-party.webp" width="384" height="384" alt=""><div><p class="microlabel">Producer / Timi Blaze</p><h2>Yoruba Party</h2><a class="text-link" href="${yorubaParty}">Listen on Audiomack</a></div></article>
-    <article><img src="${cover(releases[0])}" width="384" height="384" alt=""><div><p class="microlabel">Artist &amp; producer / Timi Blaze</p><h2>Dues</h2><a class="text-link" href="${listen(releases[0])}">Listen on Audiomack</a></div></article>
-  </section><div class="wrap section-cta"><a class="pill" href="/studio/">Back to productions</a></div>`;
 
 const beats = `<section class="wrap beats-intro" aria-labelledby="buy-beats-title">
   <h1 id="buy-beats-title">Buy Beats</h1>
@@ -254,8 +352,7 @@ const beats = `<section class="wrap beats-intro" aria-labelledby="buy-beats-titl
     </div>
     <iframe class="free-beats-form" data-tally-src="https://tally.so/embed/${freeBeatsForm}?alignLeft=1&amp;hideTitle=1&amp;dynamicHeight=1" src="https://tally.so/embed/${freeBeatsForm}?alignLeft=1&amp;hideTitle=1&amp;dynamicHeight=1" loading="lazy" width="100%" height="728" title="Request free beats from Timi Blaze"></iframe>
   </div>
-</section>
-<script async src="https://tally.so/widgets/embed.js"></script>`;
+</section>`;
 
 const live = `${editorialHero({title:'Live Bookings',label:'Performance',description:'Book Timi Blaze for a live performance or MC appearance.',actions:cta('Enquire about a show',booking,'solid'),art:artistArt,variant:'live-hero'})}
   <div class="wrap service-detail">
@@ -291,7 +388,6 @@ const pages = [
   {path:buyBeats,title:'Beats | Timi Blaze',body:beats,description:'Listen to beats by Timi Blaze and visit his BeatStars store.'},
   {path:'/studio/',title:productionTitle,description:productionDescription,structuredData:productionSchema,body:studio},
   {path:legacyBuyBeats,title:'Buy Beats | Timi Blaze',body:beats},
-  {path:'/studio/past-productions/',title:'Past Productions | Timi Blaze',body:past,theme:'light'},
   {path:'/studio/mixes-masters/',title:'Mixes & Masters | Timi Blaze',body:mixes,theme:'light'},
   {path:servicePaths.recording,title:'Recording | Timi Blaze',body:recording,theme:'light'},
   {path:'/me/',title:'About | Timi Blaze',body:about,theme:'light'},
