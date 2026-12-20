@@ -1,5 +1,5 @@
 import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { producedTracks as productionCatalog, productionGenres, profile, releases } from './catalog.mjs';
+import { producedTracks, productionGenres, profile, releases } from './catalog.mjs';
 
 const nav = [['My Music','/music/'],['Beats','/beats/'],['My Productions','/studio/'],['About','/me/'],['Contact','/contact/']];
 const booking = '/contact/?type=live#booking';
@@ -268,18 +268,9 @@ function originalPlayer() {
   </section>`;
 }
 
-// The public source builds even when the privately hosted audio is absent.
-const producedTracks = [];
-for (const track of productionCatalog) {
-  const {file} = track;
+for (const {file} of producedTracks) {
   if (!file || /[/\\]/.test(file) || !/\.(mp3|m4a|ogg|wav)$/i.test(file)) throw new Error('Use an audio filename with a supported extension in producedTracks.');
-  try {
-    await access('static/assets/audio/' + file);
-  } catch (error) {
-    if (error.code === 'ENOENT') continue;
-    throw error;
-  }
-  producedTracks.push(track);
+  await access('static/assets/audio/' + file);
 }
 
 const homeLinks = [
@@ -310,7 +301,7 @@ const home = `<div class="intro-track" data-intro-track>
 const studio = `${editorialHero({
   title:'My Productions',label:'TimiBlaze On The Beat Tho',
   description:'I’m a music producer in Lagos, Nigeria. I’ve produced records across hip-hop, rap, Afrobeats, gospel, amapiano and rock.',
-  actions:(producedTracks.length ? cta('Hear my productions','#productions-player','solid') : cta('Listen on the live site','https://timi-blaze-music.primedune2048.chatgpt.site/studio/#productions-player','solid'))+cta('Studio services','#production-services'),
+  actions:(producedTracks.length ? cta('Hear my productions','#productions-player','solid') : '')+cta('Studio services','#production-services'),
   art:artistArt,variant:'studio-hero',
 })}
   ${originalPlayer()}

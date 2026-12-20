@@ -37,9 +37,10 @@ before `npm start` and use the platform's assigned port.
 
 ## Production audio
 
-The released website streams the five MP3s from the
-[My Productions player](https://timi-blaze-music.primedune2048.chatgpt.site/studio/#productions-player).
-This public repository includes the player source and track metadata. For a
-local player build, put your authorized audio files in `static/assets/audio/`
-using the filenames in `src/catalog.mjs`, then run `npm run build`. Git ignores
-that audio directory. A build without the files links to the live player.
+The `static/assets/audio/` directory contains the streaming MP3 copies used by
+My Productions. The build copies them into `dist/assets/audio/` so Cloudflare
+Pages serves the player and its recordings from the same domain. Track titles,
+artwork, credits and genres are defined in `src/catalog.mjs`.
+
+The production branch is `main` and Cloudflare Pages publishes the `dist/`
+directory. Keep each file below Cloudflare Pages' 25 MiB asset limit.
